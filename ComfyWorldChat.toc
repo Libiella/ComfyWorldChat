@@ -1,0 +1,9 @@
+## Interface: 11200
+## Title: ComfyWorldChat
+## Notes: Filters World channel LFG, Guild recruitment, Trade, Rage Bait, and duplicate spam into a toggleable window with trigger highlighting.
+## Author: Libiella
+## Version: 0.9 beta
+## SavedVariables: ComfyWorldChatDB
+
+ComfyWorldChat.lua
+UI.lua
