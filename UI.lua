@@ -456,7 +456,7 @@ local function CreateOptionsFrame()
   local L = CWC.L
   optionsFrame = CreateFrame("Frame", "ComfyWorldChatOptions", UIParent)
   optionsFrame:SetWidth(330)
-  optionsFrame:SetHeight(270)
+  optionsFrame:SetHeight(320)
   optionsFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   optionsFrame:SetFrameStrata("DIALOG")
   optionsFrame:SetMovable(true)
@@ -504,9 +504,40 @@ local function CreateOptionsFrame()
   cbChinese:SetPoint("TOPLEFT", cbCyrillic, "BOTTOMLEFT", 0, -4)
   optionsFrame.cbChinese = cbChinese
 
+  -- Monitored channels input box (comma-separated)
+  local chanLabel = optionsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  chanLabel:SetPoint("TOPLEFT", cbChinese, "BOTTOMLEFT", 4, -12)
+  chanLabel:SetText(L.OPT_CHANNELS)
+
+  local chanBg = CreateFrame("Frame", nil, optionsFrame)
+  chanBg:SetWidth(302)
+  chanBg:SetHeight(24)
+  chanBg:SetPoint("TOPLEFT", chanLabel, "BOTTOMLEFT", 0, -4)
+  ApplyDarkBackdrop(chanBg, 0.85)
+
+  local chanEdit = CreateFrame("EditBox", "CWC_OptChannelsEdit", chanBg)
+  chanEdit:SetPoint("TOPLEFT", chanBg, "TOPLEFT", 6, -2)
+  chanEdit:SetPoint("BOTTOMRIGHT", chanBg, "BOTTOMRIGHT", -6, 2)
+  chanEdit:SetAutoFocus(false)
+  chanEdit:SetFontObject(ChatFontNormal)
+  chanEdit:SetScript("OnEnterPressed", function()
+    CWC:SetChannelsFromText(this:GetText())
+    this:SetText(CWC:GetChannelsAsText())
+    this:ClearFocus()
+  end)
+  chanEdit:SetScript("OnEscapePressed", function()
+    this:SetText(CWC:GetChannelsAsText())
+    this:ClearFocus()
+  end)
+  chanEdit:SetScript("OnEditFocusLost", function()
+    CWC:SetChannelsFromText(this:GetText())
+    this:SetText(CWC:GetChannelsAsText())
+  end)
+  optionsFrame.chanEdit = chanEdit
+
   -- Language selector row (triggers ReloadUI on change)
   local langLabel = optionsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  langLabel:SetPoint("TOPLEFT", cbChinese, "BOTTOMLEFT", 4, -12)
+  langLabel:SetPoint("TOPLEFT", chanBg, "BOTTOMLEFT", 0, -12)
   langLabel:SetText(L.OPT_LANGUAGE)
 
   local langs = {
@@ -539,6 +570,9 @@ local function CreateOptionsFrame()
   local btnClose = CreateStyledButton("CWC_OptClose", optionsFrame, 80, 22, L.BTN_CLOSE)
   btnClose:SetPoint("BOTTOMRIGHT", optionsFrame, "BOTTOMRIGHT", -12, 12)
   btnClose:SetScript("OnClick", function()
+    if optionsFrame.chanEdit then
+      CWC:SetChannelsFromText(optionsFrame.chanEdit:GetText())
+    end
     optionsFrame:Hide()
   end)
 end
@@ -550,6 +584,9 @@ function CWC:RefreshOptionsUI()
   optionsFrame.cbGuild:SetChecked(ComfyWorldChatDB.bypassGuild and 1 or nil)
   optionsFrame.cbCyrillic:SetChecked(ComfyWorldChatDB.hideCyrillic and 1 or nil)
   optionsFrame.cbChinese:SetChecked(ComfyWorldChatDB.hideChinese and 1 or nil)
+  if optionsFrame.chanEdit then
+    optionsFrame.chanEdit:SetText(CWC:GetChannelsAsText())
+  end
 
   local curLang = ComfyWorldChatDB.language or "en"
   for code, btn in pairs(optionsFrame.langButtons) do

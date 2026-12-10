@@ -106,6 +106,7 @@ local DEFAULTS = {
     "Ollietwist",
   },
   duplicateWindow = 1200, -- 20 minutes in seconds
+  channels = { "world" },
   bypassSelf = true,
   bypassFriends = true,
   bypassGuild = true,
@@ -319,6 +320,9 @@ local function InitDB()
 
   if ComfyWorldChatDB.duplicateWindow == nil then
     ComfyWorldChatDB.duplicateWindow = DEFAULTS.duplicateWindow
+  end
+  if not ComfyWorldChatDB.channels then
+    ComfyWorldChatDB.channels = { "world" }
   end
   if ComfyWorldChatDB.bypassSelf == nil then
     ComfyWorldChatDB.bypassSelf = DEFAULTS.bypassSelf
@@ -563,11 +567,52 @@ local function ClassifyWorldMessage(sender, msg)
   return "PASS", nil, false
 end
 
--- Hook ChatFrame_OnEvent to intercept World channel messages before AddMessage
+-- Check if a channel name is in the user's monitored channels list
+local function IsMonitoredChannel(chanName)
+  if not chanName or chanName == "" then return false end
+  local list = (ComfyWorldChatDB and ComfyWorldChatDB.channels) or DEFAULTS.channels
+  local lowerChan = Utf8Lower(chanName)
+  for i = 1, table.getn(list) do
+    local entry = Utf8Lower(Trim(list[i]))
+    if entry ~= "" then
+      if lowerChan == entry or string.find(lowerChan, entry .. " - ", 1, true) == 1 then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+function CWC:GetChannelsAsText()
+  local list = (ComfyWorldChatDB and ComfyWorldChatDB.channels) or DEFAULTS.channels
+  return table.concat(list, ", ")
+end
+
+function CWC:SetChannelsFromText(text)
+  local newList = {}
+  local seen = {}
+  text = text or ""
+  for part in string.gfind(text .. ",", "(.-),") do
+    local name = Trim(part)
+    if name ~= "" then
+      local lowerName = Utf8Lower(name)
+      if not seen[lowerName] then
+        seen[lowerName] = true
+        table.insert(newList, name)
+      end
+    end
+  end
+  if table.getn(newList) == 0 then
+    newList = { "world" }
+  end
+  ComfyWorldChatDB.channels = newList
+end
+
+-- Hook ChatFrame_OnEvent to intercept monitored channel messages before AddMessage
 local lastEventIsSender = false
 local Orig_ChatFrame_OnEvent = ChatFrame_OnEvent
 function ChatFrame_OnEvent(event)
-  if event == "CHAT_MSG_CHANNEL" and arg9 and string.lower(arg9) == "world" then
+  if event == "CHAT_MSG_CHANNEL" and arg9 and IsMonitoredChannel(arg9) then
     local msg = arg1 or ""
     local sender = arg2 or ""
     local chanNum = arg8 or 0
