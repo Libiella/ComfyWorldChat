@@ -359,7 +359,7 @@ local function CreateKeywordEditor()
 
   local hint = editorFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-  hint:SetText("One entry per line (case-insensitive). Lines starting with # are comments:")
+  hint:SetText("One entry per line. _ = space (auto-converted on save). # = comment:")
 
   local scrollBg = CreateFrame("Frame", nil, editorFrame)
   scrollBg:SetPoint("TOPLEFT", editorFrame, "TOPLEFT", 12, -46)

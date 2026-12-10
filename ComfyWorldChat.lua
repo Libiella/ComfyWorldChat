@@ -6,13 +6,11 @@ local CWC = ComfyWorldChat
 -- Default configuration
 local DEFAULTS = {
   lfgKeywords = {
-    "lf",
     "lfm",
     "lfg",
     "dps",
     "heal",
     "tank",
-    "healer",
     "summon",
     "LF1M",
     "LF2M",
@@ -20,15 +18,18 @@ local DEFAULTS = {
     "LF1",
     "LF2",
     "LF3",
-    "T A X I",
+    "T_A_X_I",
     "arena",
     "2v2",
     "3v3",
     "5v5",
-    "que",
+    "que_",
     "bwl",
     "mc",
-    "dm",
+    "dmw",
+    "dme",
+    "dmn",
+    "tribute",
     "brd",
     "ubrs",
     "lbrs",
@@ -36,40 +37,39 @@ local DEFAULTS = {
     "attune",
     "escort",
     "ZG",
-    "ZGs",
   },
   guildKeywords = {
-    "Secret Hideout",
+    "Secret_Hideout",
     "Fika",
     "Solstice",
-    "Frostwolf Clan",
+    "Frostwolf_Clan",
     "Albores",
-    "Skull Emoji",
+    "Skull_Emoji",
     "GTD",
     "Bananenrepublik",
-    "The Cult",
-    "The Gathering",
-    "Ostatni Bastion",
+    "The_Cult",
+    "The_Gathering",
+    "Ostatni_Bastion",
     "Oktagon",
-    "Smokey Tokers",
+    "Smokey_Tokers",
     "MEGAPANZAS",
     "LIONHEART",
     "Caminantes",
-    "Nerds Of A Feather",
+    "Nerds_Of_A_Feather",
     "Polska",
     "BRUTAL",
-    "Die Gilde",
-    "Griefers Inc",
-    "CuHuu TrakTop",
-    "CUHUU TPAKTOP",
-    "The Ashen Banner",
+    "Die_Gilde",
+    "Griefers_Inc",
+    "CuHuu_TrakTop",
+    "CUHUU_TPAKTOP",
+    "The_Ashen_Banner",
     "Beastmaster",
-    "Império BR",
+    "Império_BR",
     "Continuum",
-    "The Spinning Wheel",
-    "Bastión de Guerra",
+    "The_Spinning_Wheel",
+    "Bastión_de_Guerra",
     "Avalon",
-    "EL AZOTE",
+    "EL_AZOTE",
   },
   tradeKeywords = {
     "wts",
@@ -96,9 +96,11 @@ local DEFAULTS = {
   },
   baitKeywords = {
     "forever",
-    "mom",
+    "_mom",
+    "mom_",
     "dad",
-    "unc",
+    "_unc",
+    "unc_",
     "Ollie",
     "Ollietwist",
   },
@@ -165,7 +167,7 @@ local function HighlightKeyword(msg, keyword, hlColor, baseColor)
     return msg or ""
   end
 
-  local lowerKw = string.lower(keyword)
+  local lowerKw = string.gsub(string.lower(keyword), "_", " ")
   local kwLen = string.len(lowerKw)
   if kwLen == 0 then return msg end
 
@@ -212,35 +214,65 @@ local function HighlightKeyword(msg, keyword, hlColor, baseColor)
   return out
 end
 
--- Initialize SavedVariables with defaults
+-- Merge any newly added default keywords into an existing user's list without
+-- overwriting their edits or re-adding defaults they intentionally removed.
+local function MergeDefaultKeywords(catKey, userList, defaultList)
+  if not ComfyWorldChatDB.seenDefaults then
+    ComfyWorldChatDB.seenDefaults = {}
+  end
+  if not ComfyWorldChatDB.seenDefaults[catKey] then
+    ComfyWorldChatDB.seenDefaults[catKey] = {}
+  end
+  local seen = ComfyWorldChatDB.seenDefaults[catKey]
+
+  -- Index user's current list (normalizing spaces to _ for duplicate detection)
+  local existing = {}
+  for i = 1, table.getn(userList) do
+    local entry = userList[i]
+    if entry and entry ~= "" and string.sub(Trim(entry), 1, 1) ~= "#" then
+      local norm = string.gsub(string.lower(entry), " ", "_")
+      existing[norm] = true
+    end
+  end
+
+  local added = 0
+  for i = 1, table.getn(defaultList) do
+    local kw = defaultList[i]
+    local norm = string.gsub(string.lower(kw), " ", "_")
+    if not seen[norm] then
+      seen[norm] = true
+      if not existing[norm] then
+        table.insert(userList, kw)
+        existing[norm] = true
+        added = added + 1
+      end
+    end
+  end
+  return added
+end
+
+-- Initialize SavedVariables with defaults and merge any new defaults on addon updates
 local function InitDB()
   if not ComfyWorldChatDB then
     ComfyWorldChatDB = {}
   end
-  if not ComfyWorldChatDB.lfgKeywords then
-    ComfyWorldChatDB.lfgKeywords = {}
-    for i = 1, table.getn(DEFAULTS.lfgKeywords) do
-      table.insert(ComfyWorldChatDB.lfgKeywords, DEFAULTS.lfgKeywords[i])
-    end
+
+  local isFresh = (not ComfyWorldChatDB.lfgKeywords)
+  if not ComfyWorldChatDB.lfgKeywords then ComfyWorldChatDB.lfgKeywords = {} end
+  if not ComfyWorldChatDB.guildKeywords then ComfyWorldChatDB.guildKeywords = {} end
+  if not ComfyWorldChatDB.tradeKeywords then ComfyWorldChatDB.tradeKeywords = {} end
+  if not ComfyWorldChatDB.baitKeywords then ComfyWorldChatDB.baitKeywords = {} end
+
+  local totalAdded = 0
+  totalAdded = totalAdded + MergeDefaultKeywords("lfg", ComfyWorldChatDB.lfgKeywords, DEFAULTS.lfgKeywords)
+  totalAdded = totalAdded + MergeDefaultKeywords("guild", ComfyWorldChatDB.guildKeywords, DEFAULTS.guildKeywords)
+  totalAdded = totalAdded + MergeDefaultKeywords("trade", ComfyWorldChatDB.tradeKeywords, DEFAULTS.tradeKeywords)
+  totalAdded = totalAdded + MergeDefaultKeywords("bait", ComfyWorldChatDB.baitKeywords, DEFAULTS.baitKeywords)
+
+  if not isFresh and totalAdded > 0 then
+    CWC:Print("Added " .. totalAdded .. " new default keyword(s) from update.")
   end
-  if not ComfyWorldChatDB.guildKeywords then
-    ComfyWorldChatDB.guildKeywords = {}
-    for i = 1, table.getn(DEFAULTS.guildKeywords) do
-      table.insert(ComfyWorldChatDB.guildKeywords, DEFAULTS.guildKeywords[i])
-    end
-  end
-  if not ComfyWorldChatDB.tradeKeywords then
-    ComfyWorldChatDB.tradeKeywords = {}
-    for i = 1, table.getn(DEFAULTS.tradeKeywords) do
-      table.insert(ComfyWorldChatDB.tradeKeywords, DEFAULTS.tradeKeywords[i])
-    end
-  end
-  if not ComfyWorldChatDB.baitKeywords then
-    ComfyWorldChatDB.baitKeywords = {}
-    for i = 1, table.getn(DEFAULTS.baitKeywords) do
-      table.insert(ComfyWorldChatDB.baitKeywords, DEFAULTS.baitKeywords[i])
-    end
-  end
+
   if ComfyWorldChatDB.duplicateWindow == nil then
     ComfyWorldChatDB.duplicateWindow = DEFAULTS.duplicateWindow
   end
@@ -350,7 +382,7 @@ local function MatchesKeywordList(msg, list, sender)
   for i = 1, count do
     local kw = list[i]
     if kw and kw ~= "" and string.sub(kw, 1, 1) ~= "#" then
-      local lowerKw = string.lower(kw)
+      local lowerKw = string.gsub(string.lower(kw), "_", " ")
       if lowerSender and lowerSender == lowerKw then
         return kw, true
       end
@@ -523,8 +555,9 @@ local function GetKeywordList(listName)
 end
 
 function CWC:AddKeyword(listName, keyword)
-  keyword = Trim(keyword)
-  if keyword == "" then return false end
+  keyword = string.gsub(keyword or "", "\r", "")
+  if Trim(keyword) == "" then return false end
+  keyword = string.gsub(keyword, " ", "_")
 
   local list = GetKeywordList(listName)
   local lowerKw = string.lower(keyword)
@@ -546,12 +579,15 @@ function CWC:SetKeywordsFromText(listName, text)
   local activeCount = 0
   text = text or ""
   for line in string.gfind(text .. "\n", "(.-)\n") do
-    local kw = Trim(line)
-    if kw ~= "" then
-      if string.sub(kw, 1, 1) == "#" then
+    local kw = string.gsub(line, "\r", "")
+    local trimmed = Trim(kw)
+    if trimmed ~= "" then
+      if string.sub(trimmed, 1, 1) == "#" then
         -- Preserve # comment lines verbatim
         table.insert(newList, kw)
       else
+        -- Convert spaces to _ so spaces are always clearly visible in the editor
+        kw = string.gsub(kw, " ", "_")
         local lowerKw = string.lower(kw)
         if not seen[lowerKw] then
           seen[lowerKw] = true
