@@ -2,6 +2,7 @@
 
 ComfyWorldChat = {}
 local CWC = ComfyWorldChat
+CWC.L = ComfyWorldChat_GetLocaleTable("en")
 
 -- Default configuration
 local DEFAULTS = {
@@ -108,6 +109,8 @@ local DEFAULTS = {
   bypassSelf = true,
   bypassFriends = true,
   bypassGuild = true,
+  hideCyrillic = false,
+  hideChinese = false,
 }
 
 local MAX_LOG_ENTRIES = 250
@@ -140,6 +143,42 @@ local function Trim(s)
   return string.gsub(s, "^%s*(.-)%s*$", "%1")
 end
 
+-- UTF-8 Cyrillic uppercase -> lowercase map (Lua 5.0 string.lower is ASCII-only)
+local CYRILLIC_LOWER = {
+  ["\208\129"] = "\209\145", -- Ё -> ё
+  ["\208\144"] = "\208\176", ["\208\145"] = "\208\177", ["\208\146"] = "\208\178",
+  ["\208\147"] = "\208\179", ["\208\148"] = "\208\180", ["\208\149"] = "\208\181",
+  ["\208\150"] = "\208\182", ["\208\151"] = "\208\183", ["\208\152"] = "\208\184",
+  ["\208\153"] = "\208\185", ["\208\154"] = "\208\186", ["\208\155"] = "\208\187",
+  ["\208\156"] = "\208\188", ["\208\157"] = "\208\189", ["\208\158"] = "\208\190",
+  ["\208\159"] = "\208\191", ["\208\160"] = "\209\128", ["\208\161"] = "\209\129",
+  ["\208\162"] = "\209\130", ["\208\163"] = "\209\131", ["\208\164"] = "\209\132",
+  ["\208\165"] = "\209\133", ["\208\166"] = "\209\134", ["\208\167"] = "\209\135",
+  ["\208\168"] = "\209\136", ["\208\169"] = "\209\137", ["\208\170"] = "\209\138",
+  ["\208\171"] = "\209\139", ["\208\172"] = "\209\140", ["\208\173"] = "\209\141",
+  ["\208\174"] = "\209\142", ["\208\175"] = "\209\143",
+}
+
+local function Utf8Lower(s)
+  if not s then return "" end
+  s = string.lower(s)
+  return (string.gsub(s, "(\208[\129\144-\175])", function(c)
+    return CYRILLIC_LOWER[c] or c
+  end))
+end
+
+-- Script detection helpers (UTF-8 byte ranges)
+local function HasCyrillic(s)
+  if not s then return false end
+  return string.find(s, "[\208\209][\128-\191]") ~= nil
+end
+
+local function HasChinese(s)
+  if not s then return false end
+  -- CJK Unified Ideographs (U+4E00..U+9FFF -> UTF-8 \228..\233)
+  return string.find(s, "[\228-\233][\128-\191][\128-\191]") ~= nil
+end
+
 -- Helper: strip WoW color/link escape codes for cleaner matching/duplicate checks
 local function StripLinks(text)
   if not text then return "" end
@@ -153,7 +192,7 @@ end
 -- lowercase, strip links/colors, collapse whitespace, strip trailing punctuation
 local function NormalizeForDupe(msg)
   local s = StripLinks(msg)
-  s = string.lower(s)
+  s = Utf8Lower(s)
   s = string.gsub(s, "%s+", " ")
   s = Trim(s)
   s = string.gsub(s, "[%.!,%?%-%_~%*]+$", "")
@@ -167,7 +206,7 @@ local function HighlightKeyword(msg, keyword, hlColor, baseColor)
     return msg or ""
   end
 
-  local lowerKw = string.gsub(string.lower(keyword), "_", " ")
+  local lowerKw = string.gsub(Utf8Lower(keyword), "_", " ")
   local kwLen = string.len(lowerKw)
   if kwLen == 0 then return msg end
 
@@ -191,7 +230,7 @@ local function HighlightKeyword(msg, keyword, hlColor, baseColor)
         segEnd = linkStart - 1
       end
       local segment = string.sub(msg, pos, segEnd)
-      local lowerSeg = string.lower(segment)
+      local lowerSeg = Utf8Lower(segment)
       local segPos = 1
       local sLen = string.len(segment)
 
@@ -230,7 +269,7 @@ local function MergeDefaultKeywords(catKey, userList, defaultList)
   for i = 1, table.getn(userList) do
     local entry = userList[i]
     if entry and entry ~= "" and string.sub(Trim(entry), 1, 1) ~= "#" then
-      local norm = string.gsub(string.lower(entry), " ", "_")
+      local norm = string.gsub(Utf8Lower(entry), " ", "_")
       existing[norm] = true
     end
   end
@@ -238,7 +277,7 @@ local function MergeDefaultKeywords(catKey, userList, defaultList)
   local added = 0
   for i = 1, table.getn(defaultList) do
     local kw = defaultList[i]
-    local norm = string.gsub(string.lower(kw), " ", "_")
+    local norm = string.gsub(Utf8Lower(kw), " ", "_")
     if not seen[norm] then
       seen[norm] = true
       if not existing[norm] then
@@ -257,6 +296,11 @@ local function InitDB()
     ComfyWorldChatDB = {}
   end
 
+  if not ComfyWorldChatDB.language then
+    ComfyWorldChatDB.language = ComfyWorldChat_DetectLanguage()
+  end
+  CWC.L = ComfyWorldChat_GetLocaleTable(ComfyWorldChatDB.language)
+
   local isFresh = (not ComfyWorldChatDB.lfgKeywords)
   if not ComfyWorldChatDB.lfgKeywords then ComfyWorldChatDB.lfgKeywords = {} end
   if not ComfyWorldChatDB.guildKeywords then ComfyWorldChatDB.guildKeywords = {} end
@@ -270,7 +314,7 @@ local function InitDB()
   totalAdded = totalAdded + MergeDefaultKeywords("bait", ComfyWorldChatDB.baitKeywords, DEFAULTS.baitKeywords)
 
   if not isFresh and totalAdded > 0 then
-    CWC:Print("Added " .. totalAdded .. " new default keyword(s) from update.")
+    CWC:Print(string.format(CWC.L.MSG_UPDATE_DEFAULTS, totalAdded))
   end
 
   if ComfyWorldChatDB.duplicateWindow == nil then
@@ -284,6 +328,12 @@ local function InitDB()
   end
   if ComfyWorldChatDB.bypassGuild == nil then
     ComfyWorldChatDB.bypassGuild = DEFAULTS.bypassGuild
+  end
+  if ComfyWorldChatDB.hideCyrillic == nil then
+    ComfyWorldChatDB.hideCyrillic = DEFAULTS.hideCyrillic
+  end
+  if ComfyWorldChatDB.hideChinese == nil then
+    ComfyWorldChatDB.hideChinese = DEFAULTS.hideChinese
   end
 end
 
@@ -376,13 +426,13 @@ local function MatchesKeywordList(msg, list, sender)
   local count = table.getn(list)
   if count == 0 then return nil, false end
 
-  local lowerMsg = string.lower(StripLinks(msg))
-  local lowerSender = sender and string.lower(sender) or nil
+  local lowerMsg = Utf8Lower(StripLinks(msg))
+  local lowerSender = sender and Utf8Lower(sender) or nil
 
   for i = 1, count do
     local kw = list[i]
     if kw and kw ~= "" and string.sub(kw, 1, 1) ~= "#" then
-      local lowerKw = string.gsub(string.lower(kw), "_", " ")
+      local lowerKw = string.gsub(Utf8Lower(kw), "_", " ")
       if lowerSender and lowerSender == lowerKw then
         return kw, true
       end
@@ -473,6 +523,14 @@ local function ClassifyWorldMessage(sender, msg)
     return "PASS", nil, false
   end
 
+  -- 0. Script-level hide filters (Cyrillic / Chinese)
+  if ComfyWorldChatDB.hideCyrillic and HasCyrillic(msg) then
+    return "HIDE", nil, false
+  end
+  if ComfyWorldChatDB.hideChinese and HasChinese(msg) then
+    return "HIDE", nil, false
+  end
+
   -- 1. Duplicate check first
   if IsDuplicate(sender, msg) then
     return "DUPE", nil, false
@@ -532,7 +590,12 @@ function ChatFrame_OnEvent(event)
     if lastEventResult ~= "PASS" then
       if not lastEventRouted then
         lastEventRouted = true
-        RouteMessage(lastEventResult, lastEventKeyword, lastEventIsSender, msg, sender, chanNum, chanName)
+        if lastEventResult == "HIDE" then
+          CWC.stats.ALL = (CWC.stats.ALL or 0) + 1
+          if CWC.UpdateCounters then CWC:UpdateCounters() end
+        else
+          RouteMessage(lastEventResult, lastEventKeyword, lastEventIsSender, msg, sender, chanNum, chanName)
+        end
       end
       -- Suppress from the normal World chat frame
       return

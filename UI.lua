@@ -63,7 +63,8 @@ local function CreateControlBar()
     controlBar:SetPoint("BOTTOMLEFT", ChatFrame1, "TOPLEFT", 0, 26)
   end
 
-  btnLog = CreateStyledButton("CWC_BtnLog", controlBar, 170, 20, "Filtered (0 of 0 = 0%)")
+  local L = CWC.L
+  btnLog = CreateStyledButton("CWC_BtnLog", controlBar, 170, 20, string.format(L.FMT_FILTERED_BTN, 0, 0, 0))
   btnLog:SetPoint("LEFT", controlBar, "LEFT", 0, 0)
   btnLog:RegisterForDrag("LeftButton")
   btnLog:SetScript("OnDragStart", function()
@@ -90,23 +91,26 @@ end
 local logWindow
 local activeFilter = "ALL"
 local tabButtons = {}
-local tabBaseLabels = {
-  ALL = "All",
-  LFG = "LFG",
-  GUILD = "Guild",
-  TRADE = "Trade",
-  BAIT = "Bait",
-  DUPE = "Dupes",
-}
+local function GetTabBaseLabel(key)
+  local L = CWC.L
+  if key == "ALL" then return L.TAB_ALL end
+  if key == "LFG" then return L.TAB_LFG end
+  if key == "GUILD" then return L.TAB_GUILD end
+  if key == "TRADE" then return L.TAB_TRADE end
+  if key == "BAIT" then return L.TAB_BAIT end
+  if key == "DUPE" then return L.TAB_DUPE end
+  return key
+end
 
 function CWC:UpdateCounters()
+  local L = CWC.L
   local stats = CWC.stats or { TOTAL = 0, ALL = 0, LFG = 0, GUILD = 0, TRADE = 0, BAIT = 0, DUPE = 0 }
   local filtered = stats.ALL or 0
   local total = stats.TOTAL or 0
   local pct = (total > 0) and math.floor((filtered / total) * 100 + 0.5) or 0
 
   if btnLog and btnLog.label then
-    btnLog.label:SetText("Filtered (" .. filtered .. " of " .. total .. " = " .. pct .. "%)")
+    btnLog.label:SetText(string.format(L.FMT_FILTERED_BTN, filtered, total, pct))
     local w = math.max(150, (btnLog.label:GetStringWidth() or 130) + 18)
     btnLog:SetWidth(w)
     if controlBar then
@@ -115,7 +119,7 @@ function CWC:UpdateCounters()
   end
   for key, btn in pairs(tabButtons) do
     if btn.label then
-      btn.label:SetText((tabBaseLabels[key] or key) .. " (" .. tostring(stats[key] or 0) .. ")")
+      btn.label:SetText(GetTabBaseLabel(key) .. " (" .. tostring(stats[key] or 0) .. ")")
     end
   end
 end
@@ -262,38 +266,39 @@ local function CreateLogWindow()
   end)
   logWindow.msgFrame = msgFrame
 
-  -- Bottom toolbar inside Filtered window (LFG Keys, Guild Spam, Trade Keys, Options)
-  local btnLFG = CreateStyledButton("CWC_BtnLFG", logWindow, 72, 20, "LFG Keys")
+  -- Bottom toolbar inside Filtered window
+  local L = CWC.L
+  local btnLFG = CreateStyledButton("CWC_BtnLFG", logWindow, 74, 20, L.BTN_LFG_KEYS)
   btnLFG:SetPoint("BOTTOMLEFT", logWindow, "BOTTOMLEFT", 8, 8)
   btnLFG:SetScript("OnClick", function()
     CWC:OpenKeywordEditor("lfg")
   end)
 
-  local btnGuild = CreateStyledButton("CWC_BtnGuild", logWindow, 82, 20, "Guild Spam")
+  local btnGuild = CreateStyledButton("CWC_BtnGuild", logWindow, 84, 20, L.BTN_GUILD_SPAM)
   btnGuild:SetPoint("LEFT", btnLFG, "RIGHT", 4, 0)
   btnGuild:SetScript("OnClick", function()
     CWC:OpenKeywordEditor("guild")
   end)
 
-  local btnTrade = CreateStyledButton("CWC_BtnTrade", logWindow, 78, 20, "Trade Keys")
+  local btnTrade = CreateStyledButton("CWC_BtnTrade", logWindow, 78, 20, L.BTN_TRADE_KEYS)
   btnTrade:SetPoint("LEFT", btnGuild, "RIGHT", 4, 0)
   btnTrade:SetScript("OnClick", function()
     CWC:OpenKeywordEditor("trade")
   end)
 
-  local btnBait = CreateStyledButton("CWC_BtnBait", logWindow, 74, 20, "Rage Bait")
+  local btnBait = CreateStyledButton("CWC_BtnBait", logWindow, 74, 20, L.BTN_RAGE_BAIT)
   btnBait:SetPoint("LEFT", btnTrade, "RIGHT", 4, 0)
   btnBait:SetScript("OnClick", function()
     CWC:OpenKeywordEditor("bait")
   end)
 
-  local btnOpt = CreateStyledButton("CWC_BtnOpt", logWindow, 58, 20, "Options")
+  local btnOpt = CreateStyledButton("CWC_BtnOpt", logWindow, 62, 20, L.BTN_OPTIONS)
   btnOpt:SetPoint("LEFT", btnBait, "RIGHT", 4, 0)
   btnOpt:SetScript("OnClick", function()
     CWC:ToggleOptionsFrame()
   end)
 
-  local btnClear = CreateStyledButton("CWC_WinClear", logWindow, 48, 20, "Clear")
+  local btnClear = CreateStyledButton("CWC_WinClear", logWindow, 54, 20, L.BTN_CLEAR)
   btnClear:SetPoint("LEFT", btnOpt, "RIGHT", 4, 0)
   btnClear:SetScript("OnClick", function()
     CWC:ClearFilteredLog()
@@ -357,9 +362,10 @@ local function CreateKeywordEditor()
   title:SetTextColor(0.2, 1, 0.8)
   editorFrame.title = title
 
+  local L = CWC.L
   local hint = editorFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-  hint:SetText("One entry per line. _ = space (auto-converted on save). # = comment:")
+  hint:SetText(L.EDITOR_HINT)
 
   local scrollBg = CreateFrame("Frame", nil, editorFrame)
   scrollBg:SetPoint("TOPLEFT", editorFrame, "TOPLEFT", 12, -46)
@@ -394,14 +400,14 @@ local function CreateKeywordEditor()
     editBox:SetFocus()
   end)
 
-  local saveBtn = CreateStyledButton("CWC_EditorSave", editorFrame, 90, 24, "Save")
+  local saveBtn = CreateStyledButton("CWC_EditorSave", editorFrame, 90, 24, L.BTN_SAVE)
   saveBtn:SetPoint("BOTTOMRIGHT", editorFrame, "BOTTOMRIGHT", -12, 12)
   saveBtn:SetScript("OnClick", function()
     CWC:SetKeywordsFromText(editorMode, editBox:GetText())
     editorFrame:Hide()
   end)
 
-  local cancelBtn = CreateStyledButton("CWC_EditorCancel", editorFrame, 90, 24, "Cancel")
+  local cancelBtn = CreateStyledButton("CWC_EditorCancel", editorFrame, 90, 24, L.BTN_CANCEL)
   cancelBtn:SetPoint("RIGHT", saveBtn, "LEFT", -8, 0)
   cancelBtn:SetScript("OnClick", function()
     editorFrame:Hide()
@@ -411,15 +417,16 @@ end
 function CWC:OpenKeywordEditor(mode)
   if not editorFrame then CreateKeywordEditor() end
   editorMode = mode or "lfg"
+  local L = CWC.L
 
   if editorMode == "guild" then
-    editorFrame.title:SetText("Manage Guild Spam Keywords")
+    editorFrame.title:SetText(L.TITLE_GUILD)
   elseif editorMode == "trade" then
-    editorFrame.title:SetText("Manage Trade Keywords")
+    editorFrame.title:SetText(L.TITLE_TRADE)
   elseif editorMode == "bait" then
-    editorFrame.title:SetText("Manage Rage Bait (Keywords & Players)")
+    editorFrame.title:SetText(L.TITLE_BAIT)
   else
-    editorFrame.title:SetText("Manage LFG Keywords")
+    editorFrame.title:SetText(L.TITLE_LFG)
   end
 
   editorFrame.editBox:SetText(self:GetKeywordsAsText(editorMode))
@@ -446,9 +453,10 @@ local function CreateCheckbox(name, parent, labelText, onClick)
 end
 
 local function CreateOptionsFrame()
+  local L = CWC.L
   optionsFrame = CreateFrame("Frame", "ComfyWorldChatOptions", UIParent)
-  optionsFrame:SetWidth(250)
-  optionsFrame:SetHeight(155)
+  optionsFrame:SetWidth(330)
+  optionsFrame:SetHeight(270)
   optionsFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   optionsFrame:SetFrameStrata("DIALOG")
   optionsFrame:SetMovable(true)
@@ -464,27 +472,71 @@ local function CreateOptionsFrame()
   local title = optionsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   title:SetPoint("TOPLEFT", optionsFrame, "TOPLEFT", 14, -12)
   title:SetTextColor(0.2, 1, 0.8)
-  title:SetText("ComfyWorldChat Options")
+  title:SetText(L.TITLE_OPTIONS)
 
-  local cbSelf = CreateCheckbox("CWC_OptBypassSelf", optionsFrame, "Never filter my own messages", function()
+  local cbSelf = CreateCheckbox("CWC_OptBypassSelf", optionsFrame, L.OPT_BYPASS_SELF, function()
     ComfyWorldChatDB.bypassSelf = (this:GetChecked() == 1)
   end)
   cbSelf:SetPoint("TOPLEFT", optionsFrame, "TOPLEFT", 12, -38)
   optionsFrame.cbSelf = cbSelf
 
-  local cbFriends = CreateCheckbox("CWC_OptBypassFriends", optionsFrame, "Never filter Friends", function()
+  local cbFriends = CreateCheckbox("CWC_OptBypassFriends", optionsFrame, L.OPT_BYPASS_FRIENDS, function()
     ComfyWorldChatDB.bypassFriends = (this:GetChecked() == 1)
   end)
   cbFriends:SetPoint("TOPLEFT", cbSelf, "BOTTOMLEFT", 0, -4)
   optionsFrame.cbFriends = cbFriends
 
-  local cbGuild = CreateCheckbox("CWC_OptBypassGuild", optionsFrame, "Never filter Guildmates", function()
+  local cbGuild = CreateCheckbox("CWC_OptBypassGuild", optionsFrame, L.OPT_BYPASS_GUILD, function()
     ComfyWorldChatDB.bypassGuild = (this:GetChecked() == 1)
   end)
   cbGuild:SetPoint("TOPLEFT", cbFriends, "BOTTOMLEFT", 0, -4)
   optionsFrame.cbGuild = cbGuild
 
-  local btnClose = CreateStyledButton("CWC_OptClose", optionsFrame, 80, 22, "Close")
+  local cbCyrillic = CreateCheckbox("CWC_OptHideCyrillic", optionsFrame, L.OPT_HIDE_CYRILLIC, function()
+    ComfyWorldChatDB.hideCyrillic = (this:GetChecked() == 1)
+  end)
+  cbCyrillic:SetPoint("TOPLEFT", cbGuild, "BOTTOMLEFT", 0, -10)
+  optionsFrame.cbCyrillic = cbCyrillic
+
+  local cbChinese = CreateCheckbox("CWC_OptHideChinese", optionsFrame, L.OPT_HIDE_CHINESE, function()
+    ComfyWorldChatDB.hideChinese = (this:GetChecked() == 1)
+  end)
+  cbChinese:SetPoint("TOPLEFT", cbCyrillic, "BOTTOMLEFT", 0, -4)
+  optionsFrame.cbChinese = cbChinese
+
+  -- Language selector row (triggers ReloadUI on change)
+  local langLabel = optionsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  langLabel:SetPoint("TOPLEFT", cbChinese, "BOTTOMLEFT", 4, -12)
+  langLabel:SetText(L.OPT_LANGUAGE)
+
+  local langs = {
+    { code = "en", label = "EN" },
+    { code = "es", label = "ES" },
+    { code = "de", label = "DE" },
+    { code = "ru", label = "RU" },
+    { code = "zh", label = "ZH" },
+  }
+  optionsFrame.langButtons = {}
+  local prevLangBtn = nil
+  for i = 1, table.getn(langs) do
+    local langCode = langs[i].code
+    local btn = CreateStyledButton("CWC_Lang_" .. langCode, optionsFrame, 36, 20, langs[i].label)
+    if prevLangBtn then
+      btn:SetPoint("LEFT", prevLangBtn, "RIGHT", 4, 0)
+    else
+      btn:SetPoint("TOPLEFT", langLabel, "BOTTOMLEFT", 0, -6)
+    end
+    btn:SetScript("OnClick", function()
+      if ComfyWorldChatDB.language ~= langCode then
+        ComfyWorldChatDB.language = langCode
+        ReloadUI()
+      end
+    end)
+    optionsFrame.langButtons[langCode] = btn
+    prevLangBtn = btn
+  end
+
+  local btnClose = CreateStyledButton("CWC_OptClose", optionsFrame, 80, 22, L.BTN_CLOSE)
   btnClose:SetPoint("BOTTOMRIGHT", optionsFrame, "BOTTOMRIGHT", -12, 12)
   btnClose:SetScript("OnClick", function()
     optionsFrame:Hide()
@@ -496,6 +548,21 @@ function CWC:RefreshOptionsUI()
   optionsFrame.cbSelf:SetChecked(ComfyWorldChatDB.bypassSelf and 1 or nil)
   optionsFrame.cbFriends:SetChecked(ComfyWorldChatDB.bypassFriends and 1 or nil)
   optionsFrame.cbGuild:SetChecked(ComfyWorldChatDB.bypassGuild and 1 or nil)
+  optionsFrame.cbCyrillic:SetChecked(ComfyWorldChatDB.hideCyrillic and 1 or nil)
+  optionsFrame.cbChinese:SetChecked(ComfyWorldChatDB.hideChinese and 1 or nil)
+
+  local curLang = ComfyWorldChatDB.language or "en"
+  for code, btn in pairs(optionsFrame.langButtons) do
+    if code == curLang then
+      btn.isActive = true
+      btn:SetBackdropBorderColor(0.2, 1, 0.8, 1)
+      btn.label:SetTextColor(0.2, 1, 0.8)
+    else
+      btn.isActive = false
+      btn:SetBackdropBorderColor(0.35, 0.35, 0.40, 1)
+      btn.label:SetTextColor(0.85, 0.85, 0.85)
+    end
+  end
 end
 
 function CWC:ToggleOptionsFrame()
