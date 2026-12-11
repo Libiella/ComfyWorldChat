@@ -363,12 +363,9 @@ local function CreateKeywordEditor()
   editorFrame.title = title
 
   local L = CWC.L
-  local hint = editorFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-  hint:SetText(L.EDITOR_HINT)
 
   local scrollBg = CreateFrame("Frame", nil, editorFrame)
-  scrollBg:SetPoint("TOPLEFT", editorFrame, "TOPLEFT", 12, -46)
+  scrollBg:SetPoint("TOPLEFT", editorFrame, "TOPLEFT", 12, -36)
   scrollBg:SetPoint("BOTTOMRIGHT", editorFrame, "BOTTOMRIGHT", -12, 44)
   ApplyDarkBackdrop(scrollBg, 0.8)
 

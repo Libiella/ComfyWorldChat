@@ -291,6 +291,42 @@ local function MergeDefaultKeywords(catKey, userList, defaultList)
   return added
 end
 
+-- Sync localized # header comments in a keyword list (updates in-place on language change)
+local HEADER_KEYS = { "COMMENT_HASH", "COMMENT_LINE", "COMMENT_SPACE", "COMMENT_BAIT_NAME" }
+
+local function SyncHeaderComments(userList, isBait)
+  local L = CWC.L
+  -- Map any locale's header comment string -> its key
+  local allHeaders = {}
+  for _, locTbl in pairs(ComfyWorldChat_Locales) do
+    for i = 1, table.getn(HEADER_KEYS) do
+      local k = HEADER_KEYS[i]
+      if locTbl[k] then
+        allHeaders[locTbl[k]] = k
+      end
+    end
+  end
+
+  local foundAny = false
+  for i = 1, table.getn(userList) do
+    local key = allHeaders[userList[i]]
+    if key and L[key] then
+      userList[i] = L[key]
+      foundAny = true
+    end
+  end
+
+  if not foundAny and not ComfyWorldChatDB.headersInitialized then
+    -- Prepend localized header comments once on first run / upgrade
+    if isBait then
+      table.insert(userList, 1, L.COMMENT_BAIT_NAME)
+    end
+    table.insert(userList, 1, L.COMMENT_SPACE)
+    table.insert(userList, 1, L.COMMENT_LINE)
+    table.insert(userList, 1, L.COMMENT_HASH)
+  end
+end
+
 -- Initialize SavedVariables with defaults and merge any new defaults on addon updates
 local function InitDB()
   if not ComfyWorldChatDB then
@@ -313,6 +349,12 @@ local function InitDB()
   totalAdded = totalAdded + MergeDefaultKeywords("guild", ComfyWorldChatDB.guildKeywords, DEFAULTS.guildKeywords)
   totalAdded = totalAdded + MergeDefaultKeywords("trade", ComfyWorldChatDB.tradeKeywords, DEFAULTS.tradeKeywords)
   totalAdded = totalAdded + MergeDefaultKeywords("bait", ComfyWorldChatDB.baitKeywords, DEFAULTS.baitKeywords)
+
+  SyncHeaderComments(ComfyWorldChatDB.lfgKeywords, false)
+  SyncHeaderComments(ComfyWorldChatDB.guildKeywords, false)
+  SyncHeaderComments(ComfyWorldChatDB.tradeKeywords, false)
+  SyncHeaderComments(ComfyWorldChatDB.baitKeywords, true)
+  ComfyWorldChatDB.headersInitialized = true
 
   if not isFresh and totalAdded > 0 then
     CWC:Print(string.format(CWC.L.MSG_UPDATE_DEFAULTS, totalAdded))
